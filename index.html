@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#0a1f14" />
+<title>PICO — Modern Agriculture</title>
+<meta name="description" content="PICO Modern Agriculture Company — cultivating tomorrow's harvest with precision, sustainability, and craft." />
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,600;9..144,800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          display: ['Fraunces', 'serif'],
+          sans: ['Inter', 'system-ui', 'sans-serif'],
+        },
+        colors: {
+          leaf: { 50:'#f1f8f1', 100:'#dcefdc', 200:'#b8dfb8', 300:'#86c786', 400:'#54ae5e', 500:'#2f8a44', 600:'#206e36', 700:'#19562c', 800:'#143f23', 900:'#0a1f14' },
+          earth:{ 50:'#fbf8f3', 100:'#f3ebd9', 200:'#e6d6b3', 300:'#d3b682', 400:'#bf945a', 500:'#a87741', 600:'#8a5d34', 700:'#6b4628', 800:'#4a311c', 900:'#2a1c10' },
+          sun:  { 500:'#f4b942' }
+        }
+      }
+    }
+  }
+</script>
+
+<style>
+  :root { --bg:#fbfaf6; }
+  html, body { background: var(--bg); }
+  body { font-family: 'Inter', system-ui, sans-serif; color: #143f23; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  .font-display { font-family: 'Fraunces', serif; font-optical-sizing: auto; letter-spacing: -0.02em; }
+
+  /* Subtle grain texture overlay */
+  .grain::before {
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:1;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.06 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    opacity:.55; mix-blend-mode:multiply;
+  }
+
+  /* Marquee */
+  @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  .marquee-track { animation: marquee 38s linear infinite; }
+
+  /* Reveal on scroll */
+  .reveal { opacity: 0; transform: translateY(24px); transition: opacity .9s ease, transform .9s ease; }
+  .reveal.in { opacity: 1; transform: none; }
+
+  /* Hero gradient */
+  .hero-bg {
+    background:
+      radial-gradient(ellipse at 80% 10%, rgba(244,185,66,.18), transparent 55%),
+      radial-gradient(ellipse at 10% 90%, rgba(47,138,68,.18), transparent 60%),
+      linear-gradient(180deg, #fbfaf6 0%, #f1ebd9 100%);
+  }
+
+  /* Card hover */
+  .card { transition: transform .5s cubic-bezier(.2,.8,.2,1), box-shadow .5s ease; }
+  .card:hover { transform: translateY(-6px); box-shadow: 0 30px 60px -30px rgba(20,63,35,.35); }
+
+  /* 3D canvas container */
+  #fruit-canvas-wrap { touch-action: none; cursor: grab; }
+  #fruit-canvas-wrap:active { cursor: grabbing; }
+
+  /* Konami rain canvas */
+  #fx-canvas { position: fixed; inset:0; pointer-events:none; z-index:60; display:none; }
+
+  /* Smooth scroll */
+  html { scroll-behavior: smooth; }
+
+  /* Custom underline */
+  .nav-link { position: relative; }
+  .nav-link::after {
+    content:""; position:absolute; left:0; bottom:-4px; height:2px; width:0;
+    background:#19562c; transition: width .35s ease;
+  }
+  .nav-link:hover::after { width: 100%; }
+
+  /* Pill */
+  .pill { display:inline-flex; align-items:center; gap:.5rem; padding:.4rem .75rem; border:1px solid rgba(20,63,35,.18); border-radius:9999px; font-size:.78rem; letter-spacing:.08em; text-transform:uppercase; color:#19562c; background:rgba(255,255,255,.6); backdrop-filter: blur(6px); }
+
+  /* Image card mask for variety */
+  .mask-blob { -webkit-mask-image: radial-gradient(120% 120% at 50% 50%, #000 70%, transparent 100%); mask-image: radial-gradient(120% 120% at 50% 50%, #000 70%, transparent 100%); }
+
+  /* Tooltip toast */
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 20px); background:#0a1f14; color:#f1ebd9; padding:.75rem 1rem; border-radius: 12px; font-size:.9rem; opacity:0; transition: all .35s ease; z-index: 70; pointer-events:none; box-shadow: 0 20px 40px -20px rgba(0,0,0,.5); }
+  #toast.show { opacity:1; transform: translate(-50%, 0); }
+
+  /* Mobile menu */
+  .menu-open { overflow:hidden; }
+
+  /* prefers-reduced-motion */
+  @media (prefers-reduced-motion: reduce) {
+    .marquee-track { animation: none; }
+    .reveal { transition: none; opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body class="grain selection:bg-leaf-200 selection:text-leaf-900">
+
+<!-- NAV -->
+<header class="fixed top-0 inset-x-0 z-40">
+  <div class="mx-auto max-w-7xl px-5 md:px-8 py-4 flex items-center justify-between">
+    <a href="#top" id="logo" class="flex items-center gap-2 group">
+      <span class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-leaf-900 text-leaf-100 font-display text-lg group-hover:rotate-12 transition-transform">P</span>
+      <span class="font-display text-xl tracking-tight text-leaf-900">PICO<span class="text-sun-500">.</span></span>
+    </a>
+    <nav class="hidden md:flex items-center gap-8 text-sm text-leaf-800">
+      <a class="nav-link" href="#about">About</a>
+      <a class="nav-link" href="#harvest">Harvest</a>
+      <a class="nav-link" href="#science">Science</a>
+      <a class="nav-link" href="#fields">Fields</a>
+      <a class="nav-link" href="#contact">Contact</a>
+    </nav>
+    <div class="flex items-center gap-3">
+      <a href="#contact" class="hidden md:inline-flex text-sm font-medium px-4 py-2 rounded-full bg-leaf-900 text-leaf-50 hover:bg-leaf-800 transition">Talk to us →</a>
+      <button id="menu-btn" class="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/70 backdrop-blur border border-leaf-900/10" aria-label="Open menu">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- MOBILE MENU -->
+<div id="mobile-menu" class="fixed inset-0 z-50 hidden bg-leaf-900 text-leaf-50 flex-col">
+  <div class="flex items-center justify-between px-5 py-4">
+    <span class="font-display text-xl">PICO<span class="text-sun-500">.</span></span>
+    <button id="menu-close" class="h-10 w-10 inline-flex items-center justify-center rounded-full bg-white/10" aria-label="Close menu">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <nav class="flex-1 flex flex-col items-center justify-center gap-8 font-display text-4xl">
+    <a href="#about" class="mobile-link">About</a>
+    <a href="#harvest" class="mobile-link">Harvest</a>
+    <a href="#science" class="mobile-link">Science</a>
+    <a href="#fields" class="mobile-link">Fields</a>
+    <a href="#contact" class="mobile-link">Contact</a>
+  </nav>
+  <p class="text-center text-leaf-200/60 text-xs pb-8">Cultivating since 2014 · Drag a fruit, find a secret 🍓</p>
+</div>
+
+<!-- HERO -->
+<section id="top" class="hero-bg relative pt-28 md:pt-36 pb-20 md:pb-28 overflow-hidden">
+  <div class="mx-auto max-w-7xl px-5 md:px-8 relative">
+    <div class="grid md:grid-cols-12 gap-10 items-center">
+      <div class="md:col-span-7 relative z-10">
+        <span class="pill"><span class="h-1.5 w-1.5 rounded-full bg-leaf-500"></span> Modern Agriculture · Est. 2014</span>
+        <h1 class="font-display text-5xl sm:text-6xl md:text-7xl lg:text-8xl text-leaf-900 mt-5 leading-[0.95]">
+          Growing what<br/>
+          <span class="italic text-leaf-700">tomorrow</span> tastes like.
+        </h1>
+        <p class="mt-6 max-w-xl text-leaf-800/80 text-lg">
+          PICO blends precision agronomy, regenerative soil science, and old-fashioned patience to cultivate fruit that's measurably better — for the field, the farmer, and your table.
+        </p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a href="#harvest" class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-leaf-900 text-leaf-50 hover:bg-leaf-800 transition">
+            Explore the harvest
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+          </a>
+          <a href="#science" class="inline-flex items-center gap-2 px-5 py-3 rounded-full border border-leaf-900/20 text-leaf-900 hover:bg-white transition">Our science</a>
+        </div>
+
+        <dl class="mt-12 grid grid-cols-3 gap-6 max-w-lg">
+          <div>
+            <dt class="text-xs uppercase tracking-widest text-leaf-700/70">Hectares</dt>
+            <dd class="font-display text-3xl md:text-4xl text-leaf-900" data-count="1240">0</dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-widest text-leaf-700/70">Varieties</dt>
+            <dd class="font-display text-3xl md:text-4xl text-leaf-900" data-count="38">0</dd>
+          </div>
+          <div>
+            <dt class="text-xs uppercase tracking-widest text-leaf-700/70">Less water</dt>
+            <dd class="font-display text-3xl md:text-4xl text-leaf-900"><span data-count="42">0</span>%</dd>
+          </div>
+        </dl>
+      </div>
+
+      <!-- 3D fruit canvas -->
+      <div class="md:col-span-5 relative">
+        <div class="relative aspect-square w-full max-w-[560px] mx-auto">
+          <div class="absolute inset-0 rounded-[36px] bg-gradient-to-br from-white/80 to-leaf-100/60 backdrop-blur border border-white/60 shadow-[0_30px_80px_-30px_rgba(20,63,35,0.4)]"></div>
+          <div id="fruit-canvas-wrap" class="absolute inset-0 rounded-[36px] overflow-hidden">
+            <canvas id="fruit-canvas" class="w-full h-full block"></canvas>
+          </div>
+          <div class="absolute -bottom-4 left-1/2 -translate-x-1/2 pill bg-white/85">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+            Drag the fruits — they're real-time 3D
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Decorative leaves -->
+  <svg class="absolute -left-10 top-1/3 w-40 opacity-30 hidden md:block" viewBox="0 0 200 200" fill="none">
+    <path d="M20 180 C 60 100, 120 60, 180 20" stroke="#19562c" stroke-width="1.5"/>
+    <ellipse cx="60" cy="120" rx="22" ry="10" fill="#2f8a44" transform="rotate(-30 60 120)"/>
+    <ellipse cx="110" cy="80" rx="22" ry="10" fill="#54ae5e" transform="rotate(-30 110 80)"/>
+  </svg>
+</section>
+
+<!-- MARQUEE -->
+<section class="bg-leaf-900 text-leaf-50 py-5 overflow-hidden border-y border-leaf-800">
+  <div class="marquee-track flex whitespace-nowrap font-display text-2xl md:text-3xl gap-12 will-change-transform">
+    <span>Strawberries</span><span class="text-sun-500">✦</span>
+    <span>Heirloom Tomatoes</span><span class="text-sun-500">✦</span>
+    <span>Blood Oranges</span><span class="text-sun-500">✦</span>
+    <span>Hass Avocados</span><span class="text-sun-500">✦</span>
+    <span>Wild Blueberries</span><span class="text-sun-500">✦</span>
+    <span>Pomegranates</span><span class="text-sun-500">✦</span>
+    <span>Strawberries</span><span class="text-sun-500">✦</span>
+    <span>Heirloom Tomatoes</span><span class="text-sun-500">✦</span>
+    <span>Blood Oranges</span><span class="text-sun-500">✦</span>
+    <span>Hass Avocados</span><span class="text-sun-500">✦</span>
+    <span>Wild Blueberries</span><span class="text-sun-500">✦</span>
+    <span>Pomegranates</span><span class="text-sun-500">✦</span>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section id="about" class="relative py-24 md:py-32">
+  <div class="mx-auto max-w-7xl px-5 md:px-8 grid md:grid-cols-12 gap-10">
+    <div class="md:col-span-5 reveal">
+      <span class="pill">01 — About</span>
+      <h2 class="font-display text-4xl md:text-5xl mt-4 text-leaf-900 leading-tight">
+        A farm that thinks like a lab. A lab that loves the soil.
+      </h2>
+    </div>
+    <div class="md:col-span-7 reveal">
+      <p class="text-lg text-leaf-800/85 leading-relaxed">
+        PICO Modern Agriculture was founded on a simple, stubborn idea: that the future of food doesn't belong to monoculture or marketing. It belongs to <em class="font-display italic">attention</em> — to soils, microclimates, varietals, and the people who tend them.
+      </p>
+      <p class="mt-5 text-leaf-800/85 leading-relaxed">
+        We pair regenerative practices with real-time field telemetry, so a strawberry harvested on a Tuesday in May tells us exactly what the next planting needs. The result is fruit with measurably higher Brix, longer shelf life, and a smaller water footprint.
+      </p>
+
+      <div class="mt-10 grid sm:grid-cols-3 gap-4">
+        <div class="card p-5 rounded-2xl bg-white border border-leaf-900/5">
+          <div class="font-display text-3xl text-leaf-900">2014</div>
+          <p class="text-sm text-leaf-800/70 mt-1">First orchard planted on reclaimed soil.</p>
+        </div>
+        <div class="card p-5 rounded-2xl bg-white border border-leaf-900/5">
+          <div class="font-display text-3xl text-leaf-900">B-Corp</div>
+          <p class="text-sm text-leaf-800/70 mt-1">Certified since 2019, audited yearly.</p>
+        </div>
+        <div class="card p-5 rounded-2xl bg-white border border-leaf-900/5">
+          <div class="font-display text-3xl text-leaf-900">120+</div>
+          <p class="text-sm text-leaf-800/70 mt-1">Field hands, agronomists, and dreamers.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HARVEST GRID -->
+<section id="harvest" class="relative py-24 md:py-32 bg-earth-50/50">
+  <div class="mx-auto max-w-7xl px-5 md:px-8">
+    <div class="flex items-end justify-between flex-wrap gap-6 reveal">
+      <div>
+        <span class="pill">02 — Harvest</span>
+        <h2 class="font-display text-4xl md:text-6xl mt-4 text-leaf-900 max-w-2xl leading-[1]">What we grow, and why it tastes the way it does.</h2>
+      </div>
+      <p class="max-w-md text-leaf-800/80">Six signature crops, grown across four microclimates. Each variety is selected for flavor first, yield second.</p>
+    </div>
+
+    <div class="mt-12 grid md:grid-cols-3 gap-5">
+      <!-- Cards using free Unsplash images -->
+      <article class="card group rounded-3xl overflow-hidden bg-white border border-leaf-900/5 reveal">
+        <div class="aspect-[4/5] overflow-hidden">
+          <img src="https://images.unsplash.com/photo-1464965911861-746a04b4bca6?auto=format&fit=crop&w=900&q=70" alt="Strawberries on the vine" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-700"/>
+        </div>
+        <div class="p-6">
+          <div class="flex items-center justify-between text-xs uppercase tracking-widest text-leaf-700/70"><span>No. 01</span><span>May–Jul</span></div>
+          <h3 class="font-display text-2xl mt-2 text-leaf-900">Camarosa Strawberry</h3>
+          <p class="text-sm text-leaf-800/75 mt-2">Brix 9.4° on average — the kind of berry that makes silence at the table.</p>
+        </div>
+      </article>
+
+      <article class="card group rounded-3xl overflow-hidden bg-white border border-leaf-900/5 reveal">
+        <div class="aspect-[4/5] overflow-hidden">
+          <img src="https://images.unsplash.com/photo-1582284540020-8acbe03f4924?auto=format&fit=crop&w=900&q=70" alt="Heirloom tomatoes" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-700"/>
+        </div>
+        <div class="p-6">
+          <div class="flex items-center justify-between text-xs uppercase tracking-widest text-leaf-700/70"><span>No. 02</span><span>Jul–Sep</span></div>
+          <h3 class="font-display text-2xl mt-2 text-leaf-900">Heirloom Tomato</h3>
+          <p class="text-sm text-leaf-800/75 mt-2">Eleven varietals — from Cherokee Purple to Green Zebra — vine-ripened, hand-picked.</p>
+        </div>
+      </article>
+
+      <article class="card group rounded-3xl overflow-hidden bg-white border border-leaf-900/5 reveal">
+        <div class="aspect-[4/5] overflow-hidden">
+          <img src="https://images.unsplash.com/photo-1547514701-42782101795e?auto=format&fit=crop&w=900&q=70" alt="Blood oranges" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-700"/>
+        </div>
+        <div class="p-6">
+          <div class="flex items-center justify-between text-xs uppercase tracking-widest text-leaf-700/70"><span>No. 03</span><span>Dec–Apr</span></div>
+          <h3 class="font-display text-2xl mt-2 text-leaf-900">Moro Blood Orange</h3>
+          <p class="text-sm text-leaf-800/75 mt-2">Cool-night cultivation produces deep anthocyanin pigments and raspberry notes.</p>
+        </div>
+      </article>
+
+      <article class="card group rounded-3xl overflow-hidden bg-white border border-leaf-900/5 reveal">
+        <div class="aspect-[4/5] overflow-hidden">
+          <img src="https://images.unsplash.com/photo-1519996529931-28324d5a630e?auto=format&fit=crop&w=900&q=70" alt="Hass avocados" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-700"/>
+        </div>
+        <div class="p-6">
+          <div class="flex items-center justify-between text-xs uppercase tracking-widest text-leaf-700/70"><span>No. 04</span><span>Year-round</span></div>
+          <h3 class="font-display text-2xl mt-2 text-leaf-900">Hass Avocado</h3>
+          <p class="text-sm text-leaf-800/75 mt-2">Drip-irrigated groves on volcanic soil — 40% less water than industry average.</p>
+        </div>
+      </article>
+
+      <article class="card group rounded-3xl overflow-hidden bg-white border border-leaf-900/5 reveal">
+        <div class="aspect-[4/5] overflow-hidden">
+          <img src="https://images.unsplash.com/photo-1498557850523-fd3d118b962e?auto=format&fit=crop&w=900&q=70" alt="Wild blueberries" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-700"/>
+        </div>
+        <div class="p-6">
+          <div class="flex items-center justify-between text-xs uppercase tracking-widest text-leaf-700/70"><span>No. 05</span><span>Jun–Aug</span></div>
+          <h3 class="font-display text-2xl mt-2 text-leaf-900">Wild Lowbush Blueberry</h3>
+          <p class="text-sm text-leaf-800/75 mt-2">Cold-hardy, slow-growing, and thick with antioxidants. Worth the wait.</p>
+        </div>
+      </article>
+
+      <article class="card group rounded-3xl overflow-hidden bg-white border border-leaf-900/5 reveal">
+        <div class="aspect-[4/5] overflow-hidden">
+          <img src="https://images.unsplash.com/photo-1609256409569-9f6e83e35690?auto=format&fit=crop&w=900&q=70" alt="Pomegranates" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-700"/>
+        </div>
+        <div class="p-6">
+          <div class="flex items-center justify-between text-xs uppercase tracking-widest text-leaf-700/70"><span>No. 06</span><span>Sep–Nov</span></div>
+          <h3 class="font-display text-2xl mt-2 text-leaf-900">Wonderful Pomegranate</h3>
+          <p class="text-sm text-leaf-800/75 mt-2">Hand-graded for crown integrity — each fruit cracks open like garnet.</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- SCIENCE / process -->
+<section id="science" class="relative py-24 md:py-32">
+  <div class="mx-auto max-w-7xl px-5 md:px-8">
+    <div class="reveal">
+      <span class="pill">03 — Science</span>
+      <h2 class="font-display text-4xl md:text-6xl mt-4 text-leaf-900 max-w-3xl leading-[1]">Four practices, one philosophy: leave the land more alive than we found it.</h2>
+    </div>
+
+    <div class="mt-14 grid md:grid-cols-2 gap-10 items-center">
+      <div class="reveal order-2 md:order-1 space-y-6">
+        <div class="border-t border-leaf-900/10 pt-5">
+          <div class="flex items-baseline gap-4">
+            <span class="font-display text-leaf-700/60">01</span>
+            <h3 class="font-display text-2xl text-leaf-900">Cover-cropped, never bare</h3>
+          </div>
+          <p class="mt-2 text-leaf-800/80 max-w-prose">Between cycles, our soils are blanketed with rye, vetch, and clover — stitching nitrogen back into the earth and feeding 14,000 species of microbe.</p>
+        </div>
+        <div class="border-t border-leaf-900/10 pt-5">
+          <div class="flex items-baseline gap-4">
+            <span class="font-display text-leaf-700/60">02</span>
+            <h3 class="font-display text-2xl text-leaf-900">Telemetry that whispers</h3>
+          </div>
+          <p class="mt-2 text-leaf-800/80 max-w-prose">340 in-soil sensors stream moisture, EC, and temperature to our agronomy desk. We irrigate by the plant, not by the calendar.</p>
+        </div>
+        <div class="border-t border-leaf-900/10 pt-5">
+          <div class="flex items-baseline gap-4">
+            <span class="font-display text-leaf-700/60">03</span>
+            <h3 class="font-display text-2xl text-leaf-900">Pollinator corridors</h3>
+          </div>
+          <p class="mt-2 text-leaf-800/80 max-w-prose">7% of every field is wild. Native flowers, hedgerows, and bee hotels — because a healthy farm sounds like a chorus.</p>
+        </div>
+        <div class="border-t border-b border-leaf-900/10 py-5">
+          <div class="flex items-baseline gap-4">
+            <span class="font-display text-leaf-700/60">04</span>
+            <h3 class="font-display text-2xl text-leaf-900">Cold-chain, sun-to-shelf</h3>
+          </div>
+          <p class="mt-2 text-leaf-800/80 max-w-prose">From hand-pick to pre-cool in under 90 minutes. Flavor doesn't survive a hot truck — so ours never see one.</p>
+        </div>
+      </div>
+
+      <div class="reveal order-1 md:order-2 grid grid-cols-2 gap-4">
+        <img src="https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=700&q=70" alt="Field at dawn" loading="lazy" class="rounded-3xl aspect-[3/4] object-cover w-full" />
+        <img src="https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?auto=format&fit=crop&w=700&q=70" alt="Hands holding soil" loading="lazy" class="rounded-3xl aspect-[3/4] object-cover w-full mt-8" />
+        <img src="https://images.unsplash.com/photo-1416879595882-3373a0480b5b?auto=format&fit=crop&w=700&q=70" alt="Orchard rows" loading="lazy" class="rounded-3xl aspect-[3/4] object-cover w-full -mt-4" />
+        <img src="https://images.unsplash.com/photo-1534483509719-3feaee7c30da?auto=format&fit=crop&w=700&q=70" alt="Greenhouse" loading="lazy" class="rounded-3xl aspect-[3/4] object-cover w-full mt-4" />
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FIELDS / map / quote -->
+<section id="fields" class="relative py-24 md:py-32 bg-leaf-900 text-leaf-50 overflow-hidden">
+  <div class="mx-auto max-w-7xl px-5 md:px-8 grid md:grid-cols-12 gap-10 items-center">
+    <div class="md:col-span-7 reveal">
+      <span class="pill bg-white/5 border-white/10 text-leaf-100">04 — Fields</span>
+      <blockquote class="font-display text-3xl md:text-5xl mt-6 leading-[1.05] text-leaf-50">
+        “We're not <em class="italic text-sun-500">disrupting</em> agriculture. We're remembering it — with better tools.”
+      </blockquote>
+      <p class="mt-6 text-leaf-200/80">— Dr. Lina Marçal, Chief Agronomist</p>
+
+      <div class="mt-10 grid sm:grid-cols-2 gap-4 max-w-xl">
+        <div class="rounded-2xl p-5 bg-white/5 border border-white/10">
+          <div class="font-display text-2xl">Valle del Sol</div>
+          <p class="text-sm text-leaf-200/70 mt-1">High-desert, citrus & pomegranate</p>
+        </div>
+        <div class="rounded-2xl p-5 bg-white/5 border border-white/10">
+          <div class="font-display text-2xl">Costa Verde</div>
+          <p class="text-sm text-leaf-200/70 mt-1">Coastal, berries & avocado</p>
+        </div>
+        <div class="rounded-2xl p-5 bg-white/5 border border-white/10">
+          <div class="font-display text-2xl">Monte Bianco</div>
+          <p class="text-sm text-leaf-200/70 mt-1">Highland, heirloom tomato</p>
+        </div>
+        <div class="rounded-2xl p-5 bg-white/5 border border-white/10">
+          <div class="font-display text-2xl">Norte Frío</div>
+          <p class="text-sm text-leaf-200/70 mt-1">Cool-climate blueberry</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="md:col-span-5 reveal">
+      <div class="relative rounded-[32px] overflow-hidden aspect-[4/5] border border-white/10">
+        <img src="https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=900&q=70" alt="Aerial of orchard" loading="lazy" class="absolute inset-0 w-full h-full object-cover opacity-90"/>
+        <div class="absolute inset-0 bg-gradient-to-t from-leaf-900 via-transparent to-transparent"></div>
+        <div class="absolute bottom-5 left-5 right-5 flex items-end justify-between">
+          <div>
+            <div class="text-xs uppercase tracking-widest text-leaf-200/70">Now harvesting</div>
+            <div class="font-display text-2xl">Costa Verde, Block 4-B</div>
+          </div>
+          <span class="pill bg-white/10 border-white/15 text-leaf-50"><span class="h-1.5 w-1.5 rounded-full bg-sun-500 animate-pulse"></span> Live</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT / CTA -->
+<section id="contact" class="relative py-24 md:py-32">
+  <div class="mx-auto max-w-5xl px-5 md:px-8 text-center reveal">
+    <span class="pill">05 — Contact</span>
+    <h2 class="font-display text-4xl md:text-6xl mt-4 text-leaf-900 leading-[1]">Sell with us. Source from us. Or just come walk the rows.</h2>
+    <p class="mt-6 text-leaf-800/80 max-w-2xl mx-auto">We work with chefs, grocers, and curious humans. Tell us what you're after — we'll tell you what's ripening.</p>
+
+    <form id="contact-form" class="mt-10 grid sm:grid-cols-2 gap-3 max-w-2xl mx-auto text-left" novalidate>
+      <input required type="text" name="name" placeholder="Your name" class="px-5 py-4 rounded-2xl border border-leaf-900/15 bg-white focus:outline-none focus:border-leaf-700 transition" />
+      <input required type="email" name="email" placeholder="Email address" class="px-5 py-4 rounded-2xl border border-leaf-900/15 bg-white focus:outline-none focus:border-leaf-700 transition" />
+      <textarea name="message" rows="4" placeholder="What are you looking for?" class="sm:col-span-2 px-5 py-4 rounded-2xl border border-leaf-900/15 bg-white focus:outline-none focus:border-leaf-700 transition resize-none"></textarea>
+      <button type="submit" class="sm:col-span-2 inline-flex items-center justify-center gap-2 px-6 py-4 rounded-2xl bg-leaf-900 text-leaf-50 hover:bg-leaf-800 transition font-medium">
+        Send a note
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+      </button>
+    </form>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="border-t border-leaf-900/10 py-10">
+  <div class="mx-auto max-w-7xl px-5 md:px-8 flex flex-wrap items-center justify-between gap-4 text-sm text-leaf-800/70">
+    <div class="flex items-center gap-2">
+      <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-leaf-900 text-leaf-100 font-display">P</span>
+      <span>© <span id="year"></span> PICO Modern Agriculture Co.</span>
+    </div>
+    <div class="flex items-center gap-5">
+      <a href="#" class="hover:text-leaf-900">Instagram</a>
+      <a href="#" class="hover:text-leaf-900">LinkedIn</a>
+      <a href="#" class="hover:text-leaf-900">Press kit</a>
+      <span class="opacity-50 hidden sm:inline">·</span>
+      <span class="opacity-60 hidden sm:inline">Try the Konami code 🎮</span>
+    </div>
+  </div>
+</footer>
+
+<div id="toast" role="status"></div>
+<canvas id="fx-canvas"></canvas>
+
+<!-- Three.js -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ---------- Reveal on scroll ---------- */
+const io = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+}, { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+/* ---------- Year ---------- */
+document.getElementById('year').textContent = new Date().getFullYear();
+
+/* ---------- Counters ---------- */
+const counters = document.querySelectorAll('[data-count]');
+const cio = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (!entry.isIntersecting) return;
+    const el = entry.target;
+    const target = parseInt(el.dataset.count, 10);
+    const dur = 1400, start = performance.now();
+    const tick = (t) => {
+      const p = Math.min(1, (t - start) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = Math.floor(target * eased).toLocaleString();
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    cio.unobserve(el);
+  });
+}, { threshold: 0.5 });
+counters.forEach(c => cio.observe(c));
+
+/* ---------- Mobile menu ---------- */
+const menuBtn = document.getElementById('menu-btn');
+const menuClose = document.getElementById('menu-close');
+const menu = document.getElementById('mobile-menu');
+const openMenu = () => { menu.classList.remove('hidden'); menu.classList.add('flex'); document.body.classList.add('menu-open'); };
+const closeMenu = () => { menu.classList.add('hidden'); menu.classList.remove('flex'); document.body.classList.remove('menu-open'); };
+menuBtn.addEventListener('click', openMenu);
+menuClose.addEventListener('click', closeMenu);
+document.querySelectorAll('.mobile-link').forEach(a => a.addEventListener('click', closeMenu));
+
+/* ---------- Toast ---------- */
+const toast = document.getElementById('toast');
+let toastTimer;
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+}
+
+/* ---------- Contact form (no backend) ---------- */
+document.getElementById('contact-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const data = new FormData(e.currentTarget);
+  if (!data.get('name') || !data.get('email')) { showToast('Tell us your name and email 🌱'); return; }
+  showToast(`Thanks, ${data.get('name').split(' ')[0]} — we'll be in touch soon. 🌾`);
+  e.currentTarget.reset();
+});
+
+/* ---------- 3D fruit scene ---------- */
+const canvas = document.getElementById('fruit-canvas');
+const wrap = document.getElementById('fruit-canvas-wrap');
+
+const scene = new THREE.Scene();
+scene.background = null;
+
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+camera.position.set(0, 0, 9);
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+function resize() {
+  const r = wrap.getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width / r.height;
+  camera.updateProjectionMatrix();
+}
+resize();
+new ResizeObserver(resize).observe(wrap);
+
+/* Lights */
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+const key = new THREE.DirectionalLight(0xfff4d6, 1.4);
+key.position.set(4, 6, 5);
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x9ed3a8, 0.6);
+rim.position.set(-5, 2, -3);
+scene.add(rim);
+
+/* Fruit factory: returns a Group with a fruit + leaf/stem */
+function makeFruit(kind) {
+  const g = new THREE.Group();
+  g.userData.kind = kind;
+
+  let body;
+  if (kind === 'apple') {
+    const geo = new THREE.SphereGeometry(0.85, 48, 48);
+    geo.scale(1, 0.95, 1);
+    body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xc1322a, roughness: 0.35, metalness: 0.05 }));
+    // dimple top
+    body.position.y = -0.05;
+  } else if (kind === 'orange') {
+    const geo = new THREE.SphereGeometry(0.8, 48, 48);
+    body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf08a1f, roughness: 0.85, metalness: 0.0 }));
+  } else if (kind === 'lemon') {
+    const geo = new THREE.SphereGeometry(0.7, 48, 48);
+    geo.scale(1, 1.35, 1);
+    body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xf2d22b, roughness: 0.7 }));
+  } else if (kind === 'strawberry') {
+    const geo = new THREE.ConeGeometry(0.7, 1.1, 32);
+    geo.translate(0, -0.1, 0);
+    body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xd92b3a, roughness: 0.5 }));
+    // seeds
+    const seedGeo = new THREE.SphereGeometry(0.025, 8, 8);
+    const seedMat = new THREE.MeshStandardMaterial({ color: 0xfff2a8 });
+    for (let i = 0; i < 60; i++) {
+      const s = new THREE.Mesh(seedGeo, seedMat);
+      const t = Math.random();
+      const r = 0.7 * (1 - t * 0.85);
+      const a = Math.random() * Math.PI * 2;
+      s.position.set(Math.cos(a) * r, -0.65 + t * 1.05, Math.sin(a) * r);
+      body.add(s);
+    }
+  } else if (kind === 'blueberry') {
+    const geo = new THREE.SphereGeometry(0.65, 32, 32);
+    body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x3a4a8a, roughness: 0.5 }));
+    // crown
+    const crown = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.05, 8, 16), new THREE.MeshStandardMaterial({ color: 0x2b355f }));
+    crown.position.y = 0.6; crown.rotation.x = Math.PI / 2;
+    body.add(crown);
+  } else if (kind === 'pomegranate') {
+    const geo = new THREE.SphereGeometry(0.9, 48, 48);
+    geo.scale(1, 1.05, 1);
+    body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xa83232, roughness: 0.55 }));
+    // crown spikes
+    const crownMat = new THREE.MeshStandardMaterial({ color: 0x6b1e1e });
+    for (let i = 0; i < 6; i++) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.25, 8), crownMat);
+      const a = (i / 6) * Math.PI * 2;
+      spike.position.set(Math.cos(a) * 0.2, 0.95, Math.sin(a) * 0.2);
+      spike.rotation.z = Math.cos(a) * 0.3;
+      spike.rotation.x = Math.sin(a) * 0.3;
+      body.add(spike);
+    }
+  }
+
+  g.add(body);
+
+  // stem + leaf for round fruits
+  if (['apple','orange','lemon','pomegranate','blueberry'].includes(kind)) {
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.25, 12), new THREE.MeshStandardMaterial({ color: 0x5a3a1c }));
+    stem.position.y = (kind === 'lemon') ? 1.0 : 0.85;
+    g.add(stem);
+
+    const leafShape = new THREE.Shape();
+    leafShape.moveTo(0, 0);
+    leafShape.bezierCurveTo(0.2, 0.1, 0.35, 0.3, 0.0, 0.5);
+    leafShape.bezierCurveTo(-0.35, 0.3, -0.2, 0.1, 0, 0);
+    const leafGeo = new THREE.ShapeGeometry(leafShape);
+    const leaf = new THREE.Mesh(leafGeo, new THREE.MeshStandardMaterial({ color: 0x2f8a44, side: THREE.DoubleSide, roughness: 0.6 }));
+    leaf.position.set(0.05, stem.position.y + 0.05, 0);
+    leaf.rotation.z = -0.5;
+    g.add(leaf);
+  }
+
+  // Strawberry leaves
+  if (kind === 'strawberry') {
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f8a44, side: THREE.DoubleSide });
+    for (let i = 0; i < 5; i++) {
+      const leafShape = new THREE.Shape();
+      leafShape.moveTo(0, 0);
+      leafShape.bezierCurveTo(0.18, 0.1, 0.28, 0.35, 0, 0.55);
+      leafShape.bezierCurveTo(-0.28, 0.35, -0.18, 0.1, 0, 0);
+      const leaf = new THREE.Mesh(new THREE.ShapeGeometry(leafShape), leafMat);
+      const a = (i / 5) * Math.PI * 2;
+      leaf.position.set(Math.cos(a) * 0.1, 0.5, Math.sin(a) * 0.1);
+      leaf.rotation.set(-0.6, a, 0);
+      g.add(leaf);
+    }
+  }
+
+  // simple soft shadow plate
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.9, 32),
+    new THREE.MeshBasicMaterial({ color: 0x0a1f14, transparent: true, opacity: 0.18 })
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = -1.05;
+  g.add(shadow);
+  g.userData.shadow = shadow;
+
+  return g;
+}
+
+const fruitKinds = ['apple', 'orange', 'lemon', 'strawberry', 'blueberry', 'pomegranate'];
+const fruits = [];
+const positions = [
+  [-2.2,  1.1, 0],
+  [ 2.2,  1.3, -0.5],
+  [-2.4, -1.4, -0.2],
+  [ 1.8, -1.5, 0.2],
+  [ 0.0,  0.0, 0.4],
+  [ 0.2,  2.0, -0.4],
+];
+fruitKinds.forEach((kind, i) => {
+  const f = makeFruit(kind);
+  f.position.set(...positions[i]);
+  f.userData.spin = { x: (Math.random()-0.5) * 0.004, y: (Math.random()-0.5) * 0.006 + 0.003 };
+  f.userData.bobOffset = Math.random() * Math.PI * 2;
+  f.userData.basePos = f.position.clone();
+  f.scale.setScalar(0.9 + Math.random() * 0.2);
+  scene.add(f);
+  fruits.push(f);
+});
+
+/* ---------- Drag interaction ---------- */
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+let dragging = null;
+let dragOffset = new THREE.Vector3();
+let dragVelocity = new THREE.Vector3();
+let lastDragPos = new THREE.Vector3();
+let lastDragTime = 0;
+
+function setPointer(e) {
+  const r = wrap.getBoundingClientRect();
+  const x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+  const y = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
+  pointer.x = (x / r.width) * 2 - 1;
+  pointer.y = -(y / r.height) * 2 + 1;
+}
+
+function pickFruit() {
+  raycaster.setFromCamera(pointer, camera);
+  const intersects = raycaster.intersectObjects(fruits, true);
+  if (intersects.length === 0) return null;
+  let obj = intersects[0].object;
+  while (obj.parent && !fruits.includes(obj)) obj = obj.parent;
+  return obj;
+}
+
+function onDown(e) {
+  setPointer(e);
+  const f = pickFruit();
+  if (!f) return;
+  dragging = f;
+  raycaster.setFromCamera(pointer, camera);
+  const hit = new THREE.Vector3();
+  raycaster.ray.intersectPlane(dragPlane, hit);
+  dragOffset.copy(f.position).sub(hit);
+  lastDragPos.copy(f.position);
+  lastDragTime = performance.now();
+  e.preventDefault();
+}
+function onMove(e) {
+  if (!dragging) return;
+  setPointer(e);
+  raycaster.setFromCamera(pointer, camera);
+  const hit = new THREE.Vector3();
+  raycaster.ray.intersectPlane(dragPlane, hit);
+  const newPos = hit.add(dragOffset);
+  // clamp
+  newPos.x = Math.max(-3.2, Math.min(3.2, newPos.x));
+  newPos.y = Math.max(-2.4, Math.min(2.4, newPos.y));
+  const now = performance.now();
+  const dt = Math.max(1, now - lastDragTime);
+  dragVelocity.copy(newPos).sub(lastDragPos).multiplyScalar(60 / dt);
+  lastDragPos.copy(newPos);
+  lastDragTime = now;
+  dragging.position.copy(newPos);
+  e.preventDefault();
+}
+function onUp() {
+  if (!dragging) return;
+  dragging.userData.toss = dragVelocity.clone().multiplyScalar(0.05);
+  dragging.userData.basePos = dragging.position.clone();
+  dragging = null;
+}
+
+wrap.addEventListener('pointerdown', onDown);
+window.addEventListener('pointermove', onMove);
+window.addEventListener('pointerup', onUp);
+window.addEventListener('pointercancel', onUp);
+
+/* ---------- Animate ---------- */
+const clock = new THREE.Clock();
+function animate() {
+  const t = clock.getElapsedTime();
+  fruits.forEach((f, i) => {
+    if (f === dragging) {
+      f.rotation.y += 0.02;
+      f.rotation.x += 0.01;
+    } else {
+      f.rotation.x += f.userData.spin.x;
+      f.rotation.y += f.userData.spin.y;
+      // toss decay
+      if (f.userData.toss) {
+        f.position.x += f.userData.toss.x;
+        f.position.y += f.userData.toss.y;
+        f.userData.toss.multiplyScalar(0.92);
+        // gentle pull back to base
+        f.position.x += (f.userData.basePos.x - f.position.x) * 0.012;
+        f.position.y += (f.userData.basePos.y - f.position.y) * 0.012;
+        if (f.userData.toss.lengthSq() < 0.0001) f.userData.toss = null;
+      }
+      // bob
+      f.position.y += Math.sin(t * 0.9 + f.userData.bobOffset) * 0.0018;
+    }
+    // shadow follows
+    if (f.userData.shadow) {
+      f.userData.shadow.position.y = -1.05 - f.position.y * 0.05;
+      const s = 1 - Math.min(0.5, Math.max(0, f.position.y * 0.06));
+      f.userData.shadow.scale.setScalar(s);
+      f.userData.shadow.material.opacity = 0.18 * s;
+    }
+  });
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+animate();
+
+/* ---------- Easter eggs ---------- */
+// 1) Console love
+console.log('%cPICO 🌱', 'font: 700 28px Georgia; color:#19562c;');
+console.log('%cYou peeked behind the leaves. We like you. Try the Konami code on the page.', 'color:#206e36; font-size:13px;');
+
+// 2) Logo click counter
+let logoClicks = 0;
+document.getElementById('logo').addEventListener('click', (e) => {
+  logoClicks++;
+  if (logoClicks === 5) {
+    e.preventDefault();
+    showToast('🍓 Secret unlocked: every fruit just got jumpier.');
+    fruits.forEach(f => { f.userData.spin.y *= 2.5; f.userData.spin.x *= 2.5; });
+    setTimeout(() => fruits.forEach(f => { f.userData.spin.y /= 2.5; f.userData.spin.x /= 2.5; }), 6000);
+    logoClicks = 0;
+  }
+});
+
+// 3) Type "harvest" anywhere
+let typed = '';
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  typed = (typed + e.key.toLowerCase()).slice(-7);
+  if (typed.endsWith('harvest')) {
+    showToast('🌾 Harvest mode!');
+    fruits.forEach(f => f.userData.toss = new THREE.Vector3((Math.random()-0.5)*0.3, Math.random()*0.4 + 0.2, 0));
+  }
+});
+
+// 4) Konami code → fruit rain
+const konami = ['arrowup','arrowup','arrowdown','arrowdown','arrowleft','arrowright','arrowleft','arrowright','b','a'];
+let kIdx = 0;
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === konami[kIdx]) {
+    kIdx++;
+    if (kIdx === konami.length) { kIdx = 0; fruitRain(); }
+  } else { kIdx = 0; }
+});
+
+function fruitRain() {
+  showToast("🎮 Konami unlocked — it's raining produce!");
+  const fx = document.getElementById('fx-canvas');
+  fx.style.display = 'block';
+  const ctx = fx.getContext('2d');
+  fx.width = innerWidth; fx.height = innerHeight;
+  const emojis = ['🍓','🍅','🍊','🍋','🫐','🥑','🍎','🍐','🍇'];
+  const drops = Array.from({length: 90}, () => ({
+    x: Math.random() * innerWidth,
+    y: -Math.random() * innerHeight,
+    vy: 2 + Math.random() * 4,
+    r: 18 + Math.random() * 22,
+    rot: Math.random() * Math.PI * 2,
+    vr: (Math.random() - 0.5) * 0.05,
+    e: emojis[Math.floor(Math.random() * emojis.length)],
+  }));
+  let life = 0;
+  const onResize = () => { fx.width = innerWidth; fx.height = innerHeight; };
+  window.addEventListener('resize', onResize);
+  (function loop() {
+    life++;
+    ctx.clearRect(0, 0, fx.width, fx.height);
+    drops.forEach(d => {
+      d.y += d.vy; d.rot += d.vr;
+      if (d.y > fx.height + 40) { d.y = -40; d.x = Math.random() * fx.width; }
+      ctx.save();
+      ctx.translate(d.x, d.y);
+      ctx.rotate(d.rot);
+      ctx.font = `${d.r}px serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(d.e, 0, 0);
+      ctx.restore();
+    });
+    if (life < 360) requestAnimationFrame(loop);
+    else { fx.style.display = 'none'; ctx.clearRect(0,0,fx.width,fx.height); window.removeEventListener('resize', onResize); }
+  })();
+}
+
+// 5) Double-click a fruit to spin it wild
+wrap.addEventListener('dblclick', (e) => {
+  setPointer(e);
+  const f = pickFruit();
+  if (f) {
+    f.userData.spin.y = 0.25;
+    f.userData.spin.x = 0.15;
+    setTimeout(() => { f.userData.spin.y = 0.005; f.userData.spin.x = 0.001; }, 1200);
+    showToast('Whee 🌀');
+  }
+});
+</script>
+</body>
+</html>
